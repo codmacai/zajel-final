@@ -6,11 +6,15 @@ import { ChevronRight } from 'lucide-react';
 import { setSectionEnabledAction } from '@/app/admin/actions';
 import { useToast } from './Toast';
 import LinkPending from './LinkPending';
+import RenameButton from './RenameButton';
 
 interface Item {
   id: string;
   key: string;
   label: string;
+  note: string;
+  originalLabel: string;
+  originalNote: string;
   summary: string;
   enabled: boolean;
   edited: boolean;
@@ -57,6 +61,7 @@ export default function SectionList({ pageId, sections }: { pageId: string; sect
               )}
               {s.edited && <span className="c-pill">Edited</span>}
             </div>
+            <RenameButton page={pageId} section={s.id} label={s.label} note={s.note} originalLabel={s.originalLabel} originalNote={s.originalNote} />
             <button
               className="c-switch"
               role="switch"

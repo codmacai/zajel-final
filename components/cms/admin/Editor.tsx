@@ -28,6 +28,7 @@ import { builtIns, listCanBeEmpty, validateContent, valueCanBeEmpty, type Proble
 import { uploadImage } from './upload';
 import { useToast } from './Toast';
 import { fullDate, timeAgo } from './time';
+import RenameButton from './RenameButton';
 
 export interface EditorProps {
   sectionKey: string;
@@ -36,6 +37,8 @@ export interface EditorProps {
   pagePath: string | null;
   label: string;
   note?: string;
+  originalLabel: string;
+  originalNote?: string;
   hints: Hints;
   original: Plain;
   originalArabic: ArabicMap;
@@ -245,6 +248,14 @@ export default function Editor(props: EditorProps) {
         <div>
           <div className="c-ed-title">
             <h1 className="c-title">{props.label}</h1>
+            <RenameButton
+              page={props.pageId}
+              section={sectionKey.slice(props.pageId.length + 1)}
+              label={props.label}
+              note={props.note}
+              originalLabel={props.originalLabel}
+              originalNote={props.originalNote}
+            />
             {missing > 0 ? <span className="c-pill warn"><i />{missing} Arabic missing</span> : <span className="c-pill ok"><i />Arabic done</span>}
           </div>
           <div className="c-ed-meta" suppressHydrationWarning>

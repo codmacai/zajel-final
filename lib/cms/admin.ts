@@ -5,8 +5,21 @@ import { translatablePaths } from './fields';
 import { allSections, findSection, PAGES, sectionKey, type PageDef, type SectionDef } from './registry';
 import { readRowsFresh, type CmsRow } from './store';
 import { PAGES_KEY, parseVisibility } from './visibility';
+import { NAMES_KEY, parseNames, type Names } from './names';
 
 const freshRows = cache(() => readRowsFresh());
+
+export const customNames = cache(async (): Promise<Names> =>
+  parseNames((await freshRows().catch(() => [])).find((r) => r.key === NAMES_KEY)?.en),
+);
+
+export function named(page: PageDef, section: SectionDef, names: Names): { page: PageDef; section: SectionDef } {
+  const custom = names.sections[sectionKey(page.id, section.id)];
+  return {
+    page: { ...page, label: names.pages[page.id] ?? page.label },
+    section: { ...section, label: custom?.label ?? section.label, note: custom?.note !== undefined ? custom.note : section.note },
+  };
+}
 
 export const hiddenPageIds = cache(async (): Promise<string[]> =>
   parseVisibility((await freshRows().catch(() => [])).find((r) => r.key === PAGES_KEY)?.en).pages,
@@ -65,7 +78,8 @@ function firstText(content: Plain, section: SectionDef): string {
   return '';
 }
 
-function buildStatus(page: PageDef, section: SectionDef, row?: CmsRow): SectionStatus {
+function buildStatus(basePage: PageDef, baseSection: SectionDef, names: Names, row?: CmsRow): SectionStatus {
+  const { page, section } = named(basePage, baseSection, names);
   const original = (toPlain(section.defaults) ?? {}) as Plain;
   const current = (row ? toPlain(mergeContent(section.defaults, row.en)) : original) as Plain;
   const arabic = arabicFor(current, section, row?.ar);
@@ -89,23 +103,25 @@ function buildStatus(page: PageDef, section: SectionDef, row?: CmsRow): SectionS
 export async function sectionStatus(key: string): Promise<SectionStatus | null> {
   const found = findSection(key);
   if (!found) return null;
-  const [row] = await readRowsFresh([key]);
-  return buildStatus(found.page, found.section, row);
+  const rows = await readRowsFresh([key, NAMES_KEY]);
+  const names = parseNames(rows.find((r) => r.key === NAMES_KEY)?.en);
+  return buildStatus(found.page, found.section, names, rows.find((r) => r.key === key));
 }
 
 export const allStatuses = cache(async (): Promise<SectionStatus[]> => {
-  const rows = new Map((await freshRows()).map((r) => [r.key, r]));
-  return allSections().map(({ page, section, key }) => buildStatus(page, section, rows.get(key)));
+  const [all, names] = await Promise.all([freshRows(), customNames()]);
+  const rows = new Map(all.map((r) => [r.key, r]));
+  return allSections().map(({ page, section, key }) => buildStatus(page, section, names, rows.get(key)));
 });
 
-export function navFrom(statuses: SectionStatus[]) {
+export function navFrom(statuses: SectionStatus[], names: Names) {
   return PAGES.map((p) => ({
     id: p.id,
-    label: p.label,
+    label: names.pages[p.id] ?? p.label,
     path: p.path,
     group: p.group,
     missingArabic: statuses.filter((s) => s.page.id === p.id).reduce((n, s) => n + s.missingArabic, 0),
-    sections: p.sections.map((s) => ({ id: s.id, label: s.label })),
+    sections: p.sections.map((s) => ({ id: s.id, label: names.sections[sectionKey(p.id, s.id)]?.label ?? s.label })),
   }));
 }
 export type NavPage = ReturnType<typeof navFrom>[number];

@@ -18,7 +18,8 @@ export default async function SectionEditor({ params }: Props) {
   const { page, section } = await params;
   const key = sectionKey(page, section);
   const [, s] = await Promise.all([requireAdmin(`/admin/${page}/${section}`), sectionStatus(key)]);
-  if (!s) notFound();
+  const base = findSection(key);
+  if (!s || !base) notFound();
   return (
     <Editor
       key={`${key}-${s.updatedAt ?? 'original'}`}
@@ -28,6 +29,8 @@ export default async function SectionEditor({ params }: Props) {
       pagePath={s.page.path}
       label={s.section.label}
       note={s.section.note}
+      originalLabel={base.section.label}
+      originalNote={base.section.note}
       hints={s.section.hints ?? {}}
       original={s.original}
       originalArabic={s.originalArabic}

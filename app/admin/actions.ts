@@ -8,6 +8,7 @@ import { getAt, sanitize, toPlain, type ArabicMap, type Plain } from '@/lib/cms/
 import { translatablePaths } from '@/lib/cms/fields';
 import { findPage, findSection, PAGES } from '@/lib/cms/registry';
 import { canHide, PAGES_KEY, parseVisibility } from '@/lib/cms/visibility';
+import { MAX_NAME, MAX_NOTE, NAMES_KEY, parseNames } from '@/lib/cms/names';
 import {
   cmsWritable,
   createUpload,
@@ -163,5 +164,40 @@ export async function setPageEnabledAction(pageId: string, enabled: boolean): Pr
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Couldn’t change the page. Try again.' };
+  }
+}
+
+export async function renameAction(input: { page: string; section?: string; label: string; note?: string }): Promise<ActionResult> {
+  const who = await guard();
+  if ('error' in who) return { ok: false, error: who.error };
+  const page = findPage(input.page);
+  const section = input.section ? page?.sections.find((s) => s.id === input.section) : undefined;
+  if (!page || (input.section && !section)) return { ok: false, error: 'This page or section no longer exists. Reload the page.' };
+  const label = String(input.label ?? '').replace(/\s+/g, ' ').trim();
+  if (label.length > MAX_NAME) return { ok: false, error: `Keep the name under ${MAX_NAME} characters.` };
+  const note = input.note === undefined ? undefined : String(input.note).replace(/\s+/g, ' ').trim();
+  if (note && note.length > MAX_NOTE) return { ok: false, error: `Keep the description under ${MAX_NOTE} characters.` };
+  try {
+    const names = parseNames((await readRowFresh(NAMES_KEY))?.en);
+    if (!section) {
+      if (!label || label === page.label) delete names.pages[page.id];
+      else names.pages[page.id] = label;
+    } else {
+      const key = `${page.id}.${section.id}`;
+      const next = { ...names.sections[key] };
+      if (!label || label === section.label) delete next.label;
+      else next.label = label;
+      if (note !== undefined) {
+        if (note === (section.note ?? '')) delete next.note;
+        else next.note = note;
+      }
+      if (next.label === undefined && next.note === undefined) delete names.sections[key];
+      else names.sections[key] = next;
+    }
+    await writeRow({ key: NAMES_KEY, en: { pages: names.pages, sections: names.sections } as unknown as Plain, ar: {}, enabled: true, updated_by: who.email });
+    revalidatePath('/admin', 'layout');
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Couldn’t save the name. Try again.' };
   }
 }

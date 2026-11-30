@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import { requireAdmin } from '@/lib/cms/auth';
-import { allStatuses, hiddenPageIds } from '@/lib/cms/admin';
+import { allStatuses, customNames, hiddenPageIds } from '@/lib/cms/admin';
 import { canHide } from '@/lib/cms/visibility';
 import PageSwitch from '@/components/cms/admin/PageSwitch';
 import { findPage } from '@/lib/cms/registry';
 import SectionList from '@/components/cms/admin/SectionList';
+import RenameButton from '@/components/cms/admin/RenameButton';
 
 type Props = { params: Promise<{ page: string }> };
 
@@ -17,8 +18,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PageSections({ params }: Props) {
   const { page: pageId } = await params;
   const page = findPage(pageId);
-  const [, all, hidden] = await Promise.all([requireAdmin(`/admin/${pageId}`), allStatuses(), hiddenPageIds()]);
+  const [, all, hidden, names] = await Promise.all([requireAdmin(`/admin/${pageId}`), allStatuses(), hiddenPageIds(), customNames()]);
   if (!page) notFound();
+  const label = names.pages[page.id] ?? page.label;
   const statuses = all.filter((s) => s.page.id === page.id);
   const missing = statuses.reduce((n, s) => n + s.missingArabic, 0);
 
@@ -26,7 +28,10 @@ export default async function PageSections({ params }: Props) {
     <>
       <div className="c-head">
         <div>
-          <h1 className="c-title">{page.label}</h1>
+          <div className="c-title-row">
+            <h1 className="c-title">{label}</h1>
+            <RenameButton page={page.id} label={label} originalLabel={page.label} />
+          </div>
           <p className="c-sub">
             {page.path
               ? `${statuses.length} sections, in the order they appear on the page. Switch one off to hide it from the site.`
@@ -43,18 +48,24 @@ export default async function PageSections({ params }: Props) {
           )}
         </div>
       </div>
-      {canHide(page.path) && <PageSwitch key={String(hidden.includes(page.id))} pageId={page.id} label={page.label} enabled={!hidden.includes(page.id)} />}
+      {canHide(page.path) && <PageSwitch key={String(hidden.includes(page.id))} pageId={page.id} label={label} enabled={!hidden.includes(page.id)} />}
       <SectionList
         pageId={page.id}
-        sections={statuses.map((s) => ({
-          id: s.section.id,
-          key: s.key,
-          label: s.section.label,
-          summary: s.section.note ?? s.summary,
-          enabled: s.enabled,
-          edited: s.edited,
-          missingArabic: s.missingArabic,
-        }))}
+        sections={statuses.map((s) => {
+          const original = page.sections.find((x) => x.id === s.section.id);
+          return {
+            id: s.section.id,
+            key: s.key,
+            label: s.section.label,
+            note: s.section.note ?? '',
+            originalLabel: original?.label ?? s.section.label,
+            originalNote: original?.note ?? '',
+            summary: s.section.note || s.summary,
+            enabled: s.enabled,
+            edited: s.edited,
+            missingArabic: s.missingArabic,
+          };
+        })}
       />
     </>
   );

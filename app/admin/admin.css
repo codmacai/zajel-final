@@ -80,8 +80,8 @@
 .cms *,
 .cms *::before,
 .cms *::after { box-sizing: border-box; }
-.cms button, .cms input, .cms textarea, .cms select { font: inherit; color: inherit; letter-spacing: inherit; }
-.cms button { cursor: pointer; background: none; border: 0; padding: 0; }
+:where(.cms) button, :where(.cms) input, :where(.cms) textarea, :where(.cms) select { font: inherit; color: inherit; letter-spacing: inherit; }
+:where(.cms) button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cms a { color: inherit; text-decoration: none; }
 .cms :focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 55%, transparent); outline-offset: 2px; border-radius: 10px; }
 .cms [dir='rtl'], .cms .ar { font-family: var(--font-ar); letter-spacing: 0; }
@@ -555,3 +555,22 @@ input[type='date'].c-input { font-variant-numeric: tabular-nums; }
 .c-page-switch.off .t b { color: var(--red); }
 .c-nav-off { margin-left: auto; height: 20px; padding: 0 7px; border-radius: 99px; display: grid; place-items: center; font-size: 11px; font-weight: 650; background: var(--red-soft); color: var(--red); }
 .c-nav-off + .c-nav-dot { margin-left: 6px; }
+
+.c-dialog {
+  position: fixed; z-index: 70; top: 50%; left: 50%; width: min(460px, calc(100vw - 32px)); transform: translate(-50%, -50%);
+  padding: 20px 22px 18px; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-pop); animation: c-pop 0.22s var(--ease);
+}
+@keyframes c-pop { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } }
+.c-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.c-dialog-head h4 { margin: 0; font: 650 19px/1.25 var(--font-display); letter-spacing: -0.02em; }
+.c-dialog-field { display: grid; gap: 7px; margin-bottom: 14px; font-size: 13.5px; font-weight: 600; }
+.c-dialog-field textarea.c-input { min-height: 84px; }
+.c-dialog-note { margin: 0 0 16px; color: var(--text-3); font-size: 12.5px; }
+.c-dialog-actions { display: flex; align-items: center; gap: 8px; }
+.c-dialog-actions .grow { flex: 1; }
+.c-title-row { display: flex; align-items: center; gap: 8px; }
+.c-rename { width: 32px; height: 32px; color: var(--text-3); }
+.c-rename svg { width: 16px; height: 16px; }
+.c-row .c-rename { position: relative; z-index: 1; opacity: 0; transition: opacity 0.15s; }
+.c-row:hover .c-rename, .c-row .c-rename:focus-visible { opacity: 1; }
+@media (hover: none) { .c-row .c-rename { opacity: 1; } }
